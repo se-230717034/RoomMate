@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth';
-import { Btn, C, Card, ErrorText, Field, Muted, Segmented } from '../ui';
+import { Brand } from '../components/Brand';
+import { Btn, C, ErrorText, Field, Icon, Muted, Row, Segmented, T } from '../ui';
 
 export default function Login() {
   const { login, register, serverUrl, changeServer } = useAuth();
@@ -29,15 +30,26 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.primarySoft }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }} keyboardShouldPersistTaps="handled">
-          <Card style={{ gap: 16, padding: 22 }}>
-            <Text style={{ fontSize: 30, fontWeight: '900', color: C.primary }}>🏠 RoomMate</Text>
-            <Muted>Kira, aidat, faturalar, ortak harcamalar ve ev işleri. Hepsi tek yerde, herkes için adil.</Muted>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, gap: 26 }} keyboardShouldPersistTaps="handled">
+          <View style={{ marginTop: 16 }}>
+            <Brand />
+          </View>
+          <View style={{ gap: 10 }}>
+            <T size={34} w="x" style={{ letterSpacing: -1, lineHeight: 37 }}>
+              Kira, fatura ve market. Kim ne kadar ödeyecek, hep belli.
+            </T>
+            <Muted>Ev arkadaşlarınla ortak masrafları, ödemeleri ve ev işlerini tek yerde takip et.</Muted>
+          </View>
+
+          <View style={{ gap: 16 }}>
             <Segmented
               value={mode}
-              onChange={setMode}
+              onChange={(m) => {
+                setMode(m);
+                setError('');
+              }}
               options={[
                 { value: 'login', label: 'Giriş yap' },
                 { value: 'register', label: 'Hesap oluştur' },
@@ -55,15 +67,23 @@ export default function Login() {
             />
             <ErrorText>{error}</ErrorText>
             <Btn title={mode === 'login' ? 'Giriş yap' : 'Hesap oluştur'} onPress={submit} loading={busy} />
+          </View>
 
-            <Pressable onPress={() => setShowServer((v) => !v)}>
-              <Muted small>⚙️ Sunucu: {serverUrl}</Muted>
+          <View style={{ flex: 1 }} />
+          <View style={{ gap: 8 }}>
+            <Pressable onPress={() => setShowServer((v) => !v)} hitSlop={8}>
+              <Row gap={6}>
+                <Icon name="server-outline" size={14} color={C.muted} />
+                <T size={13} color={C.muted}>
+                  Sunucu: {serverUrl}
+                </T>
+              </Row>
             </Pressable>
             {showServer && (
-              <View style={{ gap: 8 }}>
-                <Field value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:3001" />
+              <Row>
+                <Field value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:3001" style={{ flex: 1 }} />
                 <Btn
-                  title="Sunucuyu kaydet"
+                  title="Kaydet"
                   variant="default"
                   small
                   onPress={async () => {
@@ -71,9 +91,9 @@ export default function Login() {
                     setShowServer(false);
                   }}
                 />
-              </View>
+              </Row>
             )}
-          </Card>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

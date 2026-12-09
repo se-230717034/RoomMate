@@ -1,5 +1,5 @@
 import type { AppState, Category, Expense } from '../types';
-import { addDays, currentMonthKey, shiftMonth, todayISO } from './dates';
+import { addDays, currentMonthKey, monthLabel, shiftMonth, todayISO } from './dates';
 import { splitByWeights, splitEqual } from './money';
 
 /** Sunum ve deneme için örnek bir ev oluşturur. */
@@ -43,18 +43,18 @@ export function buildDemoState(): AppState {
       { id: 'b-dogalgaz', title: 'Doğalgaz', category: 'dogalgaz', amount: 210_000, dueDay: 28, payerId: ids.mehmet, weights: equalWeights, active: true },
     ],
     expenses: [
-      exp('e1', `Kira – ${prev}`, 32000, 'kira', ids.ayse, `${prev}-05`, {
+      exp('e1', `Kira – ${monthLabel(prev)}`, 32000, 'kira', ids.ayse, `${prev}-05`, {
         billId: 'b-kira',
         billMonth: prev,
         split: splitByWeights(3_200_000, rentWeights),
       }),
-      exp('e2', `Aidat – ${prev}`, 1800, 'aidat', ids.mehmet, `${prev}-09`, { billId: 'b-aidat', billMonth: prev }),
-      exp('e3', `Kira – ${month}`, 32000, 'kira', ids.ayse, `${month}-04`, {
+      exp('e2', `Aidat – ${monthLabel(prev)}`, 1800, 'aidat', ids.mehmet, `${prev}-09`, { billId: 'b-aidat', billMonth: prev }),
+      exp('e3', `Kira – ${monthLabel(month)}`, 32000, 'kira', ids.ayse, `${month}-04`, {
         billId: 'b-kira',
         billMonth: month,
         split: splitByWeights(3_200_000, rentWeights),
       }),
-      exp('e4', `Aidat – ${month}`, 1800, 'aidat', ids.mehmet, `${month}-10`, { billId: 'b-aidat', billMonth: month }),
+      exp('e4', `Aidat – ${monthLabel(month)}`, 1800, 'aidat', ids.mehmet, `${month}-03`, { billId: 'b-aidat', billMonth: month }),
       exp('e5', 'Haftalık market', 1460.75, 'market', ids.zeynep, addDays(today, -6)),
       exp('e6', 'Deterjan, çöp poşeti', 389.9, 'temizlik', ids.can, addDays(today, -3)),
       exp('e7', 'Cuma akşamı pizza', 960, 'yemek', ids.mehmet, addDays(today, -1), {
@@ -74,7 +74,7 @@ export function buildDemoState(): AppState {
       { id: 's3', name: 'Bulaşık deterjanı', addedBy: ids.ayse, done: true, doneBy: ids.can, createdAt: addDays(today, -3) },
     ],
     notes: [
-      { id: 'n1', authorId: ids.ayse, text: 'Ev kuralı: Saat 23:00 sonrası müzik kulaklıkla 🎧', createdAt: addDays(today, -20), pinned: true },
+      { id: 'n1', authorId: ids.ayse, text: "Ev kuralı: Saat 23.00'ten sonra müzik kulaklıkla.", createdAt: addDays(today, -20), pinned: true },
       { id: 'n2', authorId: ids.mehmet, text: 'Cumartesi kombici geliyor, 10:00-12:00 arası evde biri olmalı.', createdAt: addDays(today, -1), pinned: false },
     ],
   };

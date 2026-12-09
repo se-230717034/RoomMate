@@ -1,46 +1,41 @@
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../../../store';
 import {
   addDays,
   billStatus,
-  CATEGORIES,
   computeBalances,
   currentMonthKey,
   daysBetween,
-  formatDate,
   formatTL,
   FREQ_DAYS,
-  monthKey,
-  monthLabel,
   relativeDays,
   simplifyDebts,
   todayISO,
+  uid,
+  type Transfer,
 } from '../../../shared';
-import { Avatar, Badge, B, C, Card, IconBox, ListItem, Muted, Row, Screen, SectionHead, Stat } from '../../../ui';
+import { ExpenseForm, type ExpenseDraft } from '../../../components/ExpenseForm';
+import { Avatar, Badge, Btn, C, CategoryIcon, confirmAsync, ListItem, Muted, Row, Screen, Section, Sheet, T } from '../../../ui';
 
-export default function Dashboard() {
-  const { state, me, memberById, reload, saving, online } = useStore();
+export default function Summary() {
+  const { state, update, me, memberById, reload, saving, online } = useStore();
   const [refreshing, setRefreshing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const month = currentMonthKey();
   const today = todayISO();
 
   const balances = useMemo(() => computeBalances(state.members, state.expenses, state.payments), [state]);
-  const transfers = useMemo(() => simplifyDebts(balances), [balances]);
   const myBalance = me ? balances[me.id] ?? 0 : 0;
-  const myTransfers = transfers.filter((t) => t.from === me?.id || t.to === me?.id);
+  const myTransfers = useMemo(() => simplifyDebts(balances).filter((t) => t.from === me?.id || t.to === me?.id), [balances, me]);
 
-  const monthExpenses = state.expenses.filter((e) => monthKey(e.date) === month);
-  const monthTotal = monthExpenses.reduce((t, e) => t + e.amount, 0);
-  const myShare = monthExpenses.reduce((t, e) => t + (e.split.find((x) => x.memberId === me?.id)?.share ?? 0), 0);
-
-  const bills = state.bills
+  const unpaid = state.bills
     .filter((b) => b.active)
     .map((b) => ({ bill: b, status: billStatus(b, month, state.expenses) }))
+    .flatMap((x) => (x.status.kind === 'paid' ? [] : [{ bill: x.bill, status: x.status }]))
     .sort((a, b) => a.bill.dueDay - b.bill.dueDay);
-  const unpaid = bills.filter((b) => b.status.kind !== 'paid');
 
   const myChores = state.chores
     .map((c) => {
@@ -51,8 +46,32 @@ export default function Dashboard() {
     .filter((c) => c.assignee === me?.id)
     .sort((a, b) => a.diff - b.diff);
 
-  const pinned = state.notes.filter((n) => n.pinned);
-  const recent = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  const tone = myBalance > 0 ? 'green' : myBalance < 0 ? 'pink' : 'even';
+  const block = { green: [C.green, '#fff'], pink: [C.pink, C.pinkInk], even: [C.surface, C.ink] }[tone];
+  const headline =
+    myBalance > 0 ? 'Ev arkadaşların sana ödeyecek' : myBalance < 0 ? 'Ev arkadaşlarına ödeyeceğin' : 'Herkesle ödeşiksin';
+
+  const settle = async (t: Transfer) => {
+    const from = memberById(t.from)?.name;
+    const to = memberById(t.to)?.name;
+    if (!(await confirmAsync(`${formatTL(t.amount)} ödeme kaydedilsin mi? (${from} → ${to})`, 'Kaydet'))) return;
+    update((s) => ({ ...s, payments: [...s.payments, { id: uid(), from: t.from, to: t.to, amount: t.amount, date: today }] }));
+  };
+
+  const markDone = (choreId: string) =>
+    update((s) => ({
+      ...s,
+      chores: s.chores.map((c) =>
+        c.id === choreId && me
+          ? { ...c, lastDone: today, currentIndex: (c.currentIndex + 1) % c.rotation.length, history: [{ memberId: me.id, date: today }, ...c.history].slice(0, 30) }
+          : c,
+      ),
+    }));
+
+  const addExpense = (draft: ExpenseDraft) => {
+    update((s) => ({ ...s, expenses: [...s.expenses, { ...draft, id: uid() }] }));
+    setAdding(false);
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -63,81 +82,88 @@ export default function Dashboard() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
       <Screen refreshing={refreshing} onRefresh={onRefresh}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <Muted small>{state.houseName} · {monthLabel(month)}</Muted>
-            <Text style={{ fontSize: 26, fontWeight: '800', color: C.text }}>Merhaba {me?.name} 👋</Text>
+        <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Muted small>{state.houseName}</Muted>
+            <T size={28} w="x" style={{ letterSpacing: -0.6, lineHeight: 32 }}>
+              Özet
+            </T>
           </View>
-          <Row gap={6}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !online ? '#ef4444' : saving ? '#f59e0b' : '#10b981' }} />
-            <Avatar member={me} size={36} />
+          <Row gap={8}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: !online ? C.pinkInk : saving ? C.warn : C.green }} />
+            <Avatar member={me} size={38} />
           </Row>
         </Row>
 
-        <Row gap={10} style={{ flexWrap: 'wrap' }}>
-          <Stat
-            label="Bakiyen"
-            value={myBalance === 0 ? 'Ödeşik' : formatTL(Math.abs(myBalance))}
-            sub={myBalance > 0 ? 'alacaklısın' : myBalance < 0 ? 'borçlusun' : 'borcun yok'}
-            color={myBalance > 0 ? C.pos : myBalance < 0 ? C.neg : undefined}
-            onPress={() => router.navigate('/balances')}
-          />
-          <Stat label="Bu ay ev harcaması" value={formatTL(monthTotal)} sub={`payın ${formatTL(myShare)}`} onPress={() => router.navigate('/expenses')} />
-          <Stat
-            label="Bekleyen ödemeler"
-            value={String(unpaid.length)}
-            sub={`${bills.length - unpaid.length}/${bills.length} ödendi`}
-            color={unpaid.some((u) => u.status.kind === 'overdue') ? C.neg : undefined}
-            onPress={() => router.navigate('/bills')}
-          />
-          <Stat label="Alışveriş" value={String(state.shopping.filter((x) => !x.done).length)} sub="alınacak ürün" onPress={() => router.push('/shopping')} />
-        </Row>
+        {/* Bakiye bloğu: uygulamanın en önemli bilgisi */}
+        <View style={{ backgroundColor: block[0], borderRadius: 18, padding: 20, gap: 14 }}>
+          <View>
+            <T size={14} w="m" color={block[1]}>
+              {headline}
+            </T>
+            <T size={44} w="x" color={block[1]} tabular style={{ letterSpacing: -1.2, lineHeight: 50 }}>
+              {formatTL(Math.abs(myBalance))}
+            </T>
+          </View>
+          {myTransfers.map((t, i) => {
+            const iOwe = t.from === me?.id;
+            const other = memberById(iOwe ? t.to : t.from);
+            return (
+              <Row key={i} style={{ borderTopWidth: 1, borderColor: tone === 'green' ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.08)', paddingTop: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <T w="s" color={block[1]}>
+                    {other?.name}
+                  </T>
+                  <T size={13} color={block[1]}>
+                    {iOwe ? 'sen ödeyeceksin' : 'sana ödeyecek'}
+                  </T>
+                </View>
+                <T w="b" color={block[1]} tabular>
+                  {formatTL(t.amount)}
+                </T>
+                <Pressable onPress={() => settle(t)} hitSlop={8} style={{ backgroundColor: tone === 'green' ? 'rgba(255,255,255,0.22)' : C.bg, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                  <T size={13} w="s" color={block[1]}>
+                    Ödendi
+                  </T>
+                </Pressable>
+              </Row>
+            );
+          })}
+          <Pressable onPress={() => router.push('/balances')} hitSlop={6}>
+            <T size={14} w="s" color={block[1]} style={{ textDecorationLine: 'underline' }}>
+              Tüm bakiyeler ve ödeme geçmişi
+            </T>
+          </Pressable>
+        </View>
 
-        <Card>
-          <SectionHead title="📅 Kira, aidat ve faturalar" action="Tümü" onAction={() => router.navigate('/bills')} />
-          {bills.length === 0 && <Muted>Henüz tekrarlayan ödeme yok.</Muted>}
-          {bills.map(({ bill, status }, i) => (
-            <ListItem
-              key={bill.id}
-              last={i === bills.length - 1}
-              left={<IconBox icon={CATEGORIES[bill.category].icon} color={CATEGORIES[bill.category].color} />}
-              title={bill.title}
-              subtitle={`Ayın ${bill.dueDay}. günü · ${memberById(bill.payerId)?.name ?? ''} öder`}
-              right={
-                status.kind === 'paid' ? (
-                  <Badge text="Ödendi" tone="ok" />
-                ) : (
-                  <Badge text={relativeDays(status.days)} tone={status.kind === 'overdue' ? 'bad' : status.days <= 3 ? 'warn' : 'default'} />
-                )
-              }
-            />
-          ))}
-        </Card>
+        <Btn title="Harcama ekle" icon="add" onPress={() => setAdding(true)} />
 
-        <Card>
-          <SectionHead title="💸 Borç durumun" action="Detay" onAction={() => router.navigate('/balances')} />
-          {myTransfers.length === 0 ? (
-            <Muted>Herkesle ödeşiksin. 🎉</Muted>
+        <Section title="Bu ay ödenecekler" action={unpaid.length ? 'Faturalar' : undefined} onAction={() => router.navigate('/bills')}>
+          {unpaid.length === 0 ? (
+            <Muted>Bu ayın kira ve faturaları ödendi.</Muted>
           ) : (
-            myTransfers.map((t, i) => {
-              const iOwe = t.from === me?.id;
-              const other = memberById(iOwe ? t.to : t.from);
-              return (
-                <ListItem
-                  key={i}
-                  last={i === myTransfers.length - 1}
-                  left={<Avatar member={other} />}
-                  title={other?.name ?? ''}
-                  subtitle={iOwe ? 'sen ödeyeceksin' : 'sana ödeyecek'}
-                  right={<B color={iOwe ? C.neg : C.pos}>{formatTL(t.amount)}</B>}
-                />
-              );
-            })
+            unpaid.map(({ bill, status }, i) => (
+              <ListItem
+                key={bill.id}
+                last={i === unpaid.length - 1}
+                onPress={() => router.navigate('/bills')}
+                left={<CategoryIcon category={bill.category} tone={status.kind === 'overdue' ? 'pink' : 'plain'} />}
+                title={bill.title}
+                subtitle={`${memberById(bill.payerId)?.name} öder`}
+                right={
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <T w="s" tabular>
+                      {formatTL(bill.amount)}
+                    </T>
+                    <Badge text={relativeDays(status.days)} tone={status.kind === 'overdue' ? 'bad' : status.days <= 3 ? 'warn' : 'default'} />
+                  </View>
+                }
+              />
+            ))
           )}
-        </Card>
+        </Section>
 
-        <Card>
-          <SectionHead title="🧹 Sıradaki görevlerin" action="Görevler" onAction={() => router.push('/chores')} />
+        <Section title="Sıradaki görevlerin" action="Tüm görevler" onAction={() => router.push('/chores')}>
           {myChores.length === 0 ? (
             <Muted>Şu an sırada olduğun bir görev yok.</Muted>
           ) : (
@@ -146,39 +172,17 @@ export default function Dashboard() {
                 key={chore.id}
                 last={i === myChores.length - 1}
                 title={chore.title}
-                right={<Badge text={relativeDays(diff)} tone={diff < 0 ? 'bad' : diff === 0 ? 'warn' : 'default'} />}
+                subtitle={relativeDays(diff)}
+                right={<Btn title="Yaptım" small variant="default" icon="checkmark" onPress={() => markDone(chore.id)} />}
               />
             ))
           )}
-        </Card>
-
-        <Card>
-          <SectionHead title="🧾 Son harcamalar" action="Tümü" onAction={() => router.navigate('/expenses')} />
-          {recent.length === 0 && <Muted>Henüz harcama yok.</Muted>}
-          {recent.map((e, i) => (
-            <ListItem
-              key={e.id}
-              last={i === recent.length - 1}
-              left={<IconBox icon={CATEGORIES[e.category].icon} color={CATEGORIES[e.category].color} />}
-              title={e.title}
-              subtitle={`${formatDate(e.date)} · ${memberById(e.paidBy)?.name ?? ''} ödedi`}
-              right={<B>{formatTL(e.amount)}</B>}
-            />
-          ))}
-        </Card>
-
-        {pinned.length > 0 && (
-          <Card>
-            <SectionHead title="📌 Sabitlenmiş duyurular" action="Pano" onAction={() => router.push('/board')} />
-            {pinned.map((n) => (
-              <View key={n.id} style={{ backgroundColor: C.primarySoft, borderRadius: 12, padding: 12, marginTop: 6, gap: 6 }}>
-                <Text style={{ color: C.text }}>{n.text}</Text>
-                <Muted small>— {memberById(n.authorId)?.name}</Muted>
-              </View>
-            ))}
-          </Card>
-        )}
+        </Section>
       </Screen>
+
+      <Sheet visible={adding} title="Yeni harcama" onClose={() => setAdding(false)}>
+        {adding && <ExpenseForm onSubmit={addExpense} submitLabel="Harcamayı ekle" />}
+      </Sheet>
     </SafeAreaView>
   );
 }

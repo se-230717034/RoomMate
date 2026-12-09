@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useStore } from '../../store';
 import { addDays, daysBetween, formatDate, FREQ_DAYS, FREQ_LABEL, relativeDays, todayISO, uid, type Chore, type ChoreFrequency } from '../../shared';
-import { Fab } from '../../components/common';
-import { Avatar, B, Badge, Btn, C, Card, Chips, confirmAsync, Empty, ErrorText, Field, H2, Label, Muted, Row, Screen, Sheet } from '../../ui';
+import { Avatar, Badge, Btn, C, Chips, confirmAsync, Empty, ErrorText, Fab, Field, Icon, Label, Muted, Row, Screen, Sheet, T } from '../../ui';
 
 export default function Chores() {
   const { state, update, me, memberById } = useStore();
@@ -35,19 +34,13 @@ export default function Chores() {
     setEditing(null);
   };
 
-  const since = addDays(today, -30);
-  const counts = state.members.map((m) => ({ m, n: state.chores.reduce((t, c) => t + c.history.filter((h) => h.memberId === m.id && h.date >= since).length, 0) }));
-  const maxN = Math.max(1, ...counts.map((c) => c.n));
-
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         {state.chores.length === 0 && (
-          <Card>
-            <Empty icon="🧹" text="Çöp, bulaşık, banyo temizliği gibi görevleri ekle.">
-              <Btn title="İlk görevi ekle" onPress={() => setEditing('new')} />
-            </Empty>
-          </Card>
+          <Empty icon="repeat-outline" text="Çöp, bulaşık, banyo gibi işleri ekle; sıra otomatik dönsün.">
+            <Btn title="Görev ekle" icon="add" small onPress={() => setEditing('new')} />
+          </Empty>
         )}
         {state.chores.map((c) => {
           const assignee = c.rotation[c.currentIndex % Math.max(c.rotation.length, 1)];
@@ -55,59 +48,43 @@ export default function Chores() {
           const diff = daysBetween(today, due);
           const mine = assignee === me?.id;
           return (
-            <Card key={c.id} style={{ gap: 12, ...(mine ? { borderColor: '#a5b4fc', borderWidth: 2 } : {}) }}>
-              <Row>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>{c.title}</Text>
+            <View key={c.id} style={{ gap: 12, paddingBottom: 22, borderBottomWidth: 1, borderColor: C.line }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Pressable onPress={() => setEditing(c)} style={{ flex: 1 }}>
+                  <T size={18} w="b">
+                    {c.title}
+                  </T>
                   <Muted small>
                     {FREQ_LABEL[c.frequency]}
-                    {c.lastDone ? ` · son: ${formatDate(c.lastDone)}` : ''}
+                    {c.lastDone ? ` · son ${formatDate(c.lastDone)}` : ''}
                   </Muted>
-                </View>
-                <Btn title="Düzenle" variant="ghost" small onPress={() => setEditing(c)} />
-              </Row>
-              <Row style={{ backgroundColor: '#f8f8fd', padding: 10, borderRadius: 12 }}>
-                <Avatar member={memberById(assignee)} size={40} />
-                <View style={{ flex: 1 }}>
-                  <Muted small>Sırada</Muted>
-                  <B>{mine ? 'Sen' : memberById(assignee)?.name}</B>
-                </View>
+                </Pressable>
                 <Badge text={relativeDays(diff)} tone={diff < 0 ? 'bad' : diff === 0 ? 'warn' : 'default'} />
               </Row>
-              <Row gap={4}>
-                {c.rotation.map((id, i) => (
-                  <View key={id + i} style={{ opacity: i === c.currentIndex % c.rotation.length ? 1 : 0.35 }}>
-                    <Avatar member={memberById(id)} size={22} />
-                  </View>
-                ))}
+              {/* Sıra: şu anki kişi dolu, diğerleri soluk */}
+              <Row gap={6}>
+                {c.rotation.map((id, i) => {
+                  const current = i === c.currentIndex % c.rotation.length;
+                  return (
+                    <Row key={id + i} gap={6} style={{ opacity: current ? 1 : 0.4 }}>
+                      <Avatar member={memberById(id)} size={current ? 34 : 26} />
+                      {current && (
+                        <T w="s">{mine ? 'Sen' : memberById(id)?.name}</T>
+                      )}
+                      {i < c.rotation.length - 1 && <Icon name="chevron-forward" size={14} color={C.faint} />}
+                    </Row>
+                  );
+                })}
               </Row>
               <Row style={{ flexWrap: 'wrap' }}>
-                <Btn title={mine ? '✓ Yaptım' : `✓ ${memberById(assignee)?.name} yaptı`} small onPress={() => markDone(c, assignee)} />
+                <Btn title={mine ? 'Yaptım' : `${memberById(assignee)?.name} yaptı`} small icon="checkmark" onPress={() => markDone(c, assignee)} />
                 {me && !mine && c.rotation.includes(me.id) && <Btn title="Ben yaptım" small variant="default" onPress={() => markDone(c, me.id)} />}
               </Row>
-            </Card>
+            </View>
           );
         })}
-
-        {state.chores.length > 0 && (
-          <Card style={{ gap: 10 }}>
-            <H2>Son 30 günde katkı</H2>
-            {counts.map(({ m, n }) => (
-              <Row key={m.id}>
-                <Avatar member={m} size={22} />
-                <Text style={{ width: 70, color: C.text }} numberOfLines={1}>
-                  {m.name}
-                </Text>
-                <View style={{ flex: 1, height: 10, backgroundColor: '#f1f2f8', borderRadius: 99, overflow: 'hidden' }}>
-                  <View style={{ width: `${(n / maxN) * 100}%`, height: '100%', backgroundColor: m.color, borderRadius: 99 }} />
-                </View>
-                <Muted small>{n} görev</Muted>
-              </Row>
-            ))}
-          </Card>
-        )}
       </Screen>
-      <Fab onPress={() => setEditing('new')} />
+      <Fab label="Görev" onPress={() => setEditing('new')} />
       <Sheet visible={!!editing} title={editing === 'new' ? 'Yeni görev' : 'Görevi düzenle'} onClose={() => setEditing(null)}>
         {editing && <ChoreForm initial={editing === 'new' ? undefined : editing} onSubmit={save} onDelete={editing !== 'new' ? () => remove(editing) : undefined} />}
       </Sheet>
@@ -148,33 +125,43 @@ function ChoreForm({ initial, onSubmit, onDelete }: { initial?: Chore; onSubmit:
   return (
     <>
       <Field label="Görev" value={title} onChangeText={setTitle} placeholder="ör. Banyo temizliği" />
-      <Label>Ne sıklıkla?</Label>
-      <Chips value={frequency} onChange={setFrequency} options={(Object.keys(FREQ_LABEL) as ChoreFrequency[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))} />
-      <Label>Sıra</Label>
-      {rotation.map((id, i) => (
-        <Row key={id} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 8, backgroundColor: '#fff' }}>
-          <Muted>{i + 1}.</Muted>
-          <Avatar member={memberById(id)} size={24} />
-          <Text style={{ flex: 1, fontWeight: '600', color: C.text }}>{memberById(id)?.name}</Text>
-          {[
-            ['↑', () => move(i, -1)],
-            ['↓', () => move(i, 1)],
-            ['✕', () => setRotation((r) => r.filter((x) => x !== id))],
-          ].map(([t, fn]) => (
-            <Pressable key={t as string} onPress={fn as () => void} hitSlop={6} style={{ paddingHorizontal: 8 }}>
-              <Text style={{ fontSize: 18, color: C.muted }}>{t as string}</Text>
+      <View style={{ gap: 8 }}>
+        <Label>Ne sıklıkla?</Label>
+        <Chips value={frequency} onChange={setFrequency} options={(Object.keys(FREQ_LABEL) as ChoreFrequency[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))} />
+      </View>
+      <View style={{ gap: 4 }}>
+        <Label>Sıra</Label>
+        {rotation.map((id, i) => (
+          <Row key={id} style={{ paddingVertical: 6 }}>
+            <T color={C.muted} tabular>
+              {i + 1}
+            </T>
+            <Avatar member={memberById(id)} size={28} />
+            <T w="m" style={{ flex: 1 }}>
+              {memberById(id)?.name}
+            </T>
+            <Pressable onPress={() => move(i, -1)} hitSlop={6} accessibilityLabel="Yukarı">
+              <Icon name="arrow-up" size={18} color={C.muted} />
             </Pressable>
-          ))}
-        </Row>
-      ))}
-      {state.members
-        .filter((m) => !rotation.includes(m.id))
-        .map((m) => (
-          <Btn key={m.id} title={`+ ${m.name}`} variant="default" small onPress={() => setRotation((r) => [...r, m.id])} />
+            <Pressable onPress={() => move(i, 1)} hitSlop={6} accessibilityLabel="Aşağı">
+              <Icon name="arrow-down" size={18} color={C.muted} />
+            </Pressable>
+            <Pressable onPress={() => setRotation((r) => r.filter((x) => x !== id))} hitSlop={6} accessibilityLabel="Sıradan çıkar">
+              <Icon name="close" size={18} color={C.muted} />
+            </Pressable>
+          </Row>
         ))}
+        <Row style={{ flexWrap: 'wrap' }}>
+          {state.members
+            .filter((m) => !rotation.includes(m.id))
+            .map((m) => (
+              <Btn key={m.id} title={m.name} icon="add" variant="default" small onPress={() => setRotation((r) => [...r, m.id])} />
+            ))}
+        </Row>
+      </View>
       <ErrorText>{error}</ErrorText>
       <Btn title="Kaydet" onPress={submit} />
-      {onDelete && <Btn title="Görevi sil" variant="danger" onPress={onDelete} />}
+      {onDelete && <Btn title="Görevi sil" variant="danger" icon="trash-outline" onPress={onDelete} />}
     </>
   );
 }

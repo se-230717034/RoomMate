@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useStore } from '../../store';
 import { formatDate, todayISO, uid } from '../../shared';
-import { Avatar, Btn, C, Card, confirmAsync, Empty, Muted, Row, s, Screen } from '../../ui';
+import { Avatar, Btn, C, confirmAsync, Empty, Icon, Muted, Row, s, Screen, T } from '../../ui';
 
 export default function Board() {
   const { state, update, me, memberById } = useStore();
@@ -16,56 +16,47 @@ export default function Board() {
   };
   const togglePin = (id: string) => update((st) => ({ ...st, notes: st.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)) }));
   const remove = async (id: string) => {
-    if (!(await confirmAsync('Not silinsin mi?', 'Sil', true))) return;
+    if (!(await confirmAsync('Duyuru silinsin mi?', 'Sil', true))) return;
     update((st) => ({ ...st, notes: st.notes.filter((n) => n.id !== id) }));
   };
 
   return (
     <Screen>
-      <Card style={{ gap: 10 }}>
+      <View style={{ gap: 10 }}>
         <TextInput
-          style={[s.input, { minHeight: 80, textAlignVertical: 'top' }]}
+          style={[s.input, { minHeight: 88, textAlignVertical: 'top' }]}
           value={text}
           onChangeText={setText}
           multiline
           placeholder="Ev arkadaşlarına bir not yaz..."
-          placeholderTextColor="#9aa0b4"
+          placeholderTextColor={C.faint}
         />
         <Btn title="Paylaş" onPress={add} disabled={!text.trim()} />
-      </Card>
-      {notes.length === 0 && (
-        <Card>
-          <Empty icon="📌" text="Henüz duyuru yok." />
-        </Card>
-      )}
-      {notes.map((n) => (
-        <View
-          key={n.id}
-          style={{
-            backgroundColor: n.pinned ? C.primarySoft : '#fffbea',
-            borderColor: n.pinned ? '#c7d2fe' : '#fde68a',
-            borderWidth: 1,
-            borderRadius: 16,
-            padding: 14,
-            gap: 12,
-          }}
-        >
-          <Text style={{ color: C.text, fontSize: 15, lineHeight: 21 }}>{n.text}</Text>
-          <Row>
-            <Avatar member={memberById(n.authorId)} size={22} />
-            <Muted small>
-              {memberById(n.authorId)?.name} · {formatDate(n.createdAt)}
-            </Muted>
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={() => togglePin(n.id)} hitSlop={8}>
-              <Text style={{ fontSize: 18 }}>{n.pinned ? '📌' : '📍'}</Text>
-            </Pressable>
-            <Pressable onPress={() => remove(n.id)} hitSlop={8}>
-              <Text style={{ fontSize: 18 }}>🗑</Text>
-            </Pressable>
-          </Row>
-        </View>
-      ))}
+      </View>
+
+      <View style={{ gap: 12 }}>
+        {notes.length === 0 && <Empty icon="megaphone-outline" text="Henüz duyuru yok." />}
+        {notes.map((n) => (
+          <View key={n.id} style={{ backgroundColor: n.pinned ? C.greenSoft : C.surface, borderRadius: 14, padding: 16, gap: 12 }}>
+            <T size={16} style={{ lineHeight: 23 }}>
+              {n.text}
+            </T>
+            <Row>
+              <Avatar member={memberById(n.authorId)} size={24} />
+              <Muted small>
+                {memberById(n.authorId)?.name}, {formatDate(n.createdAt)}
+              </Muted>
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => togglePin(n.id)} hitSlop={10} accessibilityLabel={n.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}>
+                <Icon name={n.pinned ? 'pin' : 'pin-outline'} size={19} color={n.pinned ? C.greenDeep : C.muted} />
+              </Pressable>
+              <Pressable onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Sil">
+                <Icon name="trash-outline" size={19} color={C.muted} />
+              </Pressable>
+            </Row>
+          </View>
+        ))}
+      </View>
     </Screen>
   );
 }

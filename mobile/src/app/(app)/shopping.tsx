@@ -1,26 +1,21 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useStore } from '../../store';
 import { todayISO, uid } from '../../shared';
 import { ExpenseForm, type ExpenseDraft } from '../../components/ExpenseForm';
-import { Avatar, Btn, C, Card, Empty, H2, ListItem, Muted, Row, s, Screen, Sheet } from '../../ui';
+import { Avatar, Btn, C, Empty, Icon, ListItem, Muted, Row, s, Screen, Section, Sheet, T } from '../../ui';
 
 export default function Shopping() {
   const { state, update, me, memberById } = useStore();
   const [name, setName] = useState('');
-  const [qty, setQty] = useState('');
   const [toExpense, setToExpense] = useState(false);
   const open = state.shopping.filter((x) => !x.done);
   const bought = state.shopping.filter((x) => x.done);
 
   const add = () => {
     if (!name.trim() || !me) return;
-    update((st) => ({
-      ...st,
-      shopping: [{ id: uid(), name: name.trim(), qty: qty.trim() || undefined, addedBy: me.id, done: false, createdAt: todayISO() }, ...st.shopping],
-    }));
+    update((st) => ({ ...st, shopping: [{ id: uid(), name: name.trim(), addedBy: me.id, done: false, createdAt: todayISO() }, ...st.shopping] }));
     setName('');
-    setQty('');
   };
   const toggle = (id: string) =>
     update((st) => ({ ...st, shopping: st.shopping.map((x) => (x.id === id ? { ...x, done: !x.done, doneBy: !x.done ? me?.id : undefined } : x)) }));
@@ -32,25 +27,30 @@ export default function Shopping() {
   };
 
   const check = (done: boolean, onPress: () => void) => (
-    <Pressable onPress={onPress} hitSlop={8} style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: done ? C.pos : '#c7cad8', backgroundColor: done ? C.pos : '#fff', alignItems: 'center', justifyContent: 'center' }}>
-      {done && <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text>}
+    <Pressable onPress={onPress} hitSlop={10} accessibilityLabel={done ? 'Geri al' : 'Alındı'}>
+      <Icon name={done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={done ? C.green : C.faint} />
     </Pressable>
   );
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Card style={{ gap: 10 }}>
-          <Row>
-            <TextInput style={[s.input, { flex: 1 }]} value={name} onChangeText={setName} placeholder="Ne lazım? ör. Süt" onSubmitEditing={add} returnKeyType="done" placeholderTextColor="#9aa0b4" />
-            <TextInput style={[s.input, { width: 90 }]} value={qty} onChangeText={setQty} placeholder="Miktar" placeholderTextColor="#9aa0b4" />
-          </Row>
-          <Btn title="Listeye ekle" onPress={add} disabled={!name.trim()} />
-        </Card>
+        <Row>
+          <TextInput
+            style={[s.input, { flex: 1, minWidth: 0 }]}
+            value={name}
+            onChangeText={setName}
+            placeholder="Ne lazım? ör. Süt"
+            placeholderTextColor={C.faint}
+            onSubmitEditing={add}
+            returnKeyType="done"
+          />
+          <Btn title="Ekle" onPress={add} disabled={!name.trim()} />
+        </Row>
 
-        <Card>
+        <View>
           {open.length === 0 ? (
-            <Empty icon="🛒" text="Alınacak bir şey yok." />
+            <Empty icon="cart-outline" text="Alınacak bir şey yok." />
           ) : (
             open.map((x, i) => (
               <ListItem
@@ -60,35 +60,40 @@ export default function Shopping() {
                 title={x.qty ? `${x.name} · ${x.qty}` : x.name}
                 subtitle={`${memberById(x.addedBy)?.name ?? ''} ekledi`}
                 right={
-                  <Pressable onPress={() => remove(x.id)} hitSlop={8}>
-                    <Text style={{ color: C.muted, fontSize: 18 }}>✕</Text>
+                  <Pressable onPress={() => remove(x.id)} hitSlop={10} accessibilityLabel="Sil">
+                    <Icon name="close" size={18} color={C.faint} />
                   </Pressable>
                 }
               />
             ))
           )}
-        </Card>
+        </View>
 
         {bought.length > 0 && (
-          <Card style={{ gap: 8 }}>
-            <H2>Alındı ({bought.length})</H2>
+          <Section title={`Alındı (${bought.length})`}>
             {bought.map((x, i) => (
               <ListItem
                 key={x.id}
                 last={i === bought.length - 1}
                 left={check(true, () => toggle(x.id))}
-                title={<Text style={{ textDecorationLine: 'line-through', color: C.muted }}>{x.name}</Text>}
-                right={x.doneBy ? <Avatar member={memberById(x.doneBy)} size={22} /> : undefined}
+                title={
+                  <T color={C.muted} style={{ textDecorationLine: 'line-through' }}>
+                    {x.name}
+                  </T>
+                }
+                right={x.doneBy ? <Avatar member={memberById(x.doneBy)} size={24} /> : undefined}
               />
             ))}
-            <Btn title="Harcama olarak ekle" onPress={() => setToExpense(true)} />
-            <Btn title="Listeden temizle" variant="default" onPress={clearBought} />
-            <Muted small>Harcama olarak eklersen tutar herkese bölünür ve alınanlar listeden kalkar.</Muted>
-          </Card>
+            <View style={{ gap: 10, marginTop: 10 }}>
+              <Btn title="Harcama olarak ekle" icon="receipt-outline" onPress={() => setToExpense(true)} />
+              <Btn title="Listeden temizle" variant="default" onPress={clearBought} />
+              <Muted small>Harcama olarak eklersen tutar herkese bölünür ve alınanlar listeden kalkar.</Muted>
+            </View>
+          </Section>
         )}
       </Screen>
 
-      <Sheet visible={toExpense} title="Alışverişi harcamaya dönüştür" onClose={() => setToExpense(false)}>
+      <Sheet visible={toExpense} title="Alışverişi harcamaya çevir" onClose={() => setToExpense(false)}>
         {toExpense && (
           <ExpenseForm
             initial={{ title: `Market: ${bought.map((b) => b.name).join(', ')}`.slice(0, 80), category: 'market', paidBy: me?.id }}

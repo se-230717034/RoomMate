@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Share, Text, TextInput } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useStore } from '../../store';
 import { useAuth } from '../../auth';
 import { api } from '../../api';
 import { computeBalances, formatTL, MEMBER_COLORS, uid } from '../../shared';
-import { Avatar, Badge, Btn, C, Card, confirmAsync, H2, Muted, notify, Row, s, Screen } from '../../ui';
+import { Avatar, Badge, Btn, C, confirmAsync, Icon, Muted, notify, Row, s, Screen, Section, T } from '../../ui';
 
 /** Yazarken değil, klavyeden çıkınca kaydeden metin kutusu: sunucuya her harfte istek gitmesin */
 function CommitInput({ value, onCommit, style }: { value: string; onCommit: (v: string) => void; style?: object }) {
@@ -20,12 +20,9 @@ function CommitInput({ value, onCommit, style }: { value: string; onCommit: (v: 
 
 export default function Settings() {
   const { state, update, reload, me } = useStore();
-  const { refresh, logout } = useAuth();
+  const { refresh } = useAuth();
   const [newName, setNewName] = useState('');
   const balances = computeBalances(state.members, state.expenses, state.payments);
-
-  const shareCode = () =>
-    Share.share({ message: `RoomMate'te "${state.houseName}" evine katıl! Uygulamada "Koda katıl" deyip şu kodu gir: ${state.inviteCode}` });
 
   const newCode = async () => {
     if (!(await confirmAsync('Yeni davet kodu oluşturulsun mu? Eski kod artık çalışmaz.', 'Yenile'))) return;
@@ -77,48 +74,50 @@ export default function Settings() {
 
   return (
     <Screen>
-      <Card style={{ gap: 12, alignItems: 'center' }}>
-        <H2>Ev arkadaşlarını davet et</H2>
-        <Muted small>Bu kodu paylaş. Uygulamada hesap açıp "Koda katıl" diyerek eve girerler.</Muted>
-        <Text selectable style={{ fontSize: 32, fontWeight: '900', letterSpacing: 6, color: C.primary, backgroundColor: C.primarySoft, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 14, overflow: 'hidden' }}>
-          {state.inviteCode}
-        </Text>
-        <Row>
-          <Btn title="Kodu paylaş" onPress={shareCode} />
-          <Btn title="Yeni kod" variant="default" onPress={newCode} />
-        </Row>
-      </Card>
-
-      <Card style={{ gap: 8 }}>
-        <H2>Evin adı</H2>
+      <Section title="Evin adı">
         <CommitInput value={state.houseName} onCommit={(name) => update((st) => ({ ...st, houseName: name }))} />
-      </Card>
+      </Section>
 
-      <Card style={{ gap: 10 }}>
-        <H2>Ev arkadaşları</H2>
+      <Section title="Ev arkadaşları">
         {state.members.map((m) => (
-          <Row key={m.id}>
-            <Pressable onPress={() => update((st) => ({ ...st, members: st.members.map((x) => (x.id === m.id ? { ...x, color: MEMBER_COLORS[(MEMBER_COLORS.indexOf(x.color) + 1) % MEMBER_COLORS.length] } : x)) }))}>
-              <Avatar member={m} size={34} />
-            </Pressable>
-            <CommitInput style={{ flex: 1, minWidth: 0, paddingVertical: 8 }} value={m.name} onCommit={(name) => update((st) => ({ ...st, members: st.members.map((x) => (x.id === m.id ? { ...x, name } : x)) }))} />
+          <Row key={m.id} style={{ paddingVertical: 6 }}>
+            <Avatar member={m} size={34} />
+            <CommitInput style={{ flex: 1, minWidth: 0, paddingVertical: 9 }} value={m.name} onCommit={(name) => update((st) => ({ ...st, members: st.members.map((x) => (x.id === m.id ? { ...x, name } : x)) }))} />
             <Badge text={m.id === me?.id ? 'sen' : m.userId ? 'katıldı' : 'bekliyor'} tone={m.userId ? 'ok' : 'default'} />
-            {m.id !== me?.id && (
-              <Pressable onPress={() => removeMember(m.id)} hitSlop={8}>
-                <Text style={{ fontSize: 18 }}>🗑</Text>
+            {m.id !== me?.id ? (
+              <Pressable onPress={() => removeMember(m.id)} hitSlop={10} accessibilityLabel={`${m.name} kişisini çıkar`}>
+                <Icon name="trash-outline" size={19} color={C.muted} />
               </Pressable>
+            ) : (
+              <View style={{ width: 19 }} />
             )}
           </Row>
         ))}
-        <Muted small>Renk değiştirmek için avatara dokun. Borç durumu: {state.members.map((m) => `${m.name} ${formatTL(balances[m.id] ?? 0)}`).join(' · ')}</Muted>
-        <Row>
-          <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} value={newName} onChangeText={setNewName} placeholder="Yeni ev arkadaşı adı" onSubmitEditing={addMember} placeholderTextColor="#9aa0b4" maxLength={40} />
+        <Row style={{ marginTop: 8 }}>
+          <TextInput
+            style={[s.input, { flex: 1, minWidth: 0 }]}
+            value={newName}
+            onChangeText={setNewName}
+            placeholder="Yeni ev arkadaşı"
+            onSubmitEditing={addMember}
+            placeholderTextColor={C.faint}
+            maxLength={40}
+          />
           <Btn title="Ekle" onPress={addMember} disabled={!newName.trim()} />
         </Row>
-      </Card>
+        <Muted small>"Bekliyor" olanlar davet koduyla katılınca kendilerini bu listeden seçer.</Muted>
+      </Section>
 
-      <Btn title="Çıkış yap" variant="default" onPress={logout} />
-      <Btn title="Evden ayrıl" variant="danger" onPress={leave} />
+      <Section title="Davet kodu">
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T size={24} w="x" style={{ letterSpacing: 3 }}>
+            {state.inviteCode}
+          </T>
+          <Btn title="Yeni kod" small variant="default" icon="refresh" onPress={newCode} />
+        </Row>
+      </Section>
+
+      <Btn title="Evden ayrıl" variant="danger" icon="exit-outline" onPress={leave} />
     </Screen>
   );
 }

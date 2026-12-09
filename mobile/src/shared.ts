@@ -9,3 +9,8 @@ export * from '../../src/lib/dates';
 export * from '../../src/lib/bills';
 export * from '../../src/lib/meta';
 export * from '../../src/lib/sync';
+
+// Mobil yazı tipinde ₺ işareti yok; tutarları "1.250,50 TL" biçiminde göster.
+import { formatTL as formatWithSymbol } from '../../src/lib/money';
+import type { Kurus } from '../../src/types';
+export const formatTL = (k: Kurus): string => `${formatWithSymbol(k).replace('₺', '').trim()} TL`;

@@ -1,27 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useStore } from '../../../store';
-import { CATEGORIES, CATEGORY_KEYS, currentMonthKey, formatDate, formatTL, monthKey, uid, type Category, type Expense } from '../../../shared';
+import { currentMonthKey, formatDate, formatTL, monthKey, uid, type Expense } from '../../../shared';
 import { ExpenseForm, type ExpenseDraft } from '../../../components/ExpenseForm';
-import { Fab, MonthNav } from '../../../components/common';
-import { B, Btn, C, Card, confirmAsync, Empty, H2, IconBox, ListItem, Muted, Row, Screen, Sheet, Stat } from '../../../ui';
+import { MonthNav } from '../../../components/MonthNav';
+import { Btn, C, CategoryIcon, confirmAsync, Empty, Fab, ListItem, Muted, Screen, Sheet, T } from '../../../ui';
 
 export default function Expenses() {
   const { state, update, me, memberById } = useStore();
   const [month, setMonth] = useState(currentMonthKey());
-  const [cat, setCat] = useState<Category | null>(null);
   const [editing, setEditing] = useState<Expense | 'new' | null>(null);
 
-  const monthItems = useMemo(
+  const items = useMemo(
     () => state.expenses.filter((e) => monthKey(e.date) === month).sort((a, b) => b.date.localeCompare(a.date)),
     [state.expenses, month],
   );
-  const items = cat ? monthItems.filter((e) => e.category === cat) : monthItems;
-  const total = monthItems.reduce((t, e) => t + e.amount, 0);
-  const myShare = monthItems.reduce((t, e) => t + (e.split.find((x) => x.memberId === me?.id)?.share ?? 0), 0);
-  const byCat = CATEGORY_KEYS.map((k) => ({ k, sum: monthItems.filter((e) => e.category === k).reduce((t, e) => t + e.amount, 0) }))
-    .filter((x) => x.sum > 0)
-    .sort((a, b) => b.sum - a.sum);
+  const total = items.reduce((t, e) => t + e.amount, 0);
+  const myShare = items.reduce((t, e) => t + (e.split.find((x) => x.memberId === me?.id)?.share ?? 0), 0);
 
   const save = (draft: ExpenseDraft) => {
     const target = editing;
@@ -42,41 +37,23 @@ export default function Expenses() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <MonthNav month={month} onChange={setMonth} />
-        <Row gap={10}>
-          <Stat label="Ay toplamı" value={formatTL(total)} sub={`${monthItems.length} harcama`} />
-          <Stat label="Senin payın" value={formatTL(myShare)} />
-        </Row>
+        <View style={{ gap: 14 }}>
+          <MonthNav month={month} onChange={setMonth} />
+          <View>
+            <Muted small>Evin toplam harcaması</Muted>
+            <T size={38} w="x" tabular style={{ letterSpacing: -1, lineHeight: 44 }}>
+              {formatTL(total)}
+            </T>
+            <Muted>
+              Senin payın <T w="s">{formatTL(myShare)}</T> · {items.length} harcama
+            </Muted>
+          </View>
+        </View>
 
-        {byCat.length > 0 && (
-          <Card>
-            <H2>Kategori dağılımı</H2>
-            <View style={{ flexDirection: 'row', height: 12, borderRadius: 99, overflow: 'hidden', marginVertical: 10, backgroundColor: '#eef0f6' }}>
-              {byCat.map(({ k, sum }) => (
-                <View key={k} style={{ width: `${(sum / total) * 100}%`, backgroundColor: CATEGORIES[k].color }} />
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {byCat.map(({ k, sum }) => (
-                <Pressable
-                  key={k}
-                  onPress={() => setCat(cat === k ? null : k)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: cat === k ? C.primary : C.line, backgroundColor: cat === k ? C.primarySoft : '#fff', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 }}
-                >
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: CATEGORIES[k].color }} />
-                  <Text style={{ fontSize: 12, color: C.text }}>
-                    {CATEGORIES[k].label} <Text style={{ fontWeight: '800' }}>{formatTL(sum)}</Text>
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </Card>
-        )}
-
-        <Card>
+        <View>
           {items.length === 0 ? (
-            <Empty icon="🧾" text="Bu ay için harcama yok.">
-              <Btn title="İlk harcamayı ekle" onPress={() => setEditing('new')} />
+            <Empty icon="receipt-outline" text="Bu ay henüz harcama yok.">
+              <Btn title="Harcama ekle" icon="add" small onPress={() => setEditing('new')} />
             </Empty>
           ) : (
             items.map((e, i) => {
@@ -86,28 +63,33 @@ export default function Expenses() {
                   key={e.id}
                   last={i === items.length - 1}
                   onPress={() => setEditing(e)}
-                  left={<IconBox icon={CATEGORIES[e.category].icon} color={CATEGORIES[e.category].color} />}
+                  left={<CategoryIcon category={e.category} />}
                   title={e.title}
-                  subtitle={`${formatDate(e.date)} · ${memberById(e.paidBy)?.name ?? ''} ödedi · ${e.split.length} kişi`}
+                  subtitle={`${formatDate(e.date)} · ${memberById(e.paidBy)?.name ?? ''} ödedi`}
                   right={
                     <View style={{ alignItems: 'flex-end' }}>
-                      <B>{formatTL(e.amount)}</B>
-                      <Muted small>{mine ? `payın ${formatTL(mine)}` : 'dahil değilsin'}</Muted>
+                      <T w="s" tabular>
+                        {formatTL(e.amount)}
+                      </T>
+                      <T size={13} color={C.muted} tabular>
+                        {mine ? `payın ${formatTL(mine)}` : 'dahil değilsin'}
+                      </T>
                     </View>
                   }
                 />
               );
             })
           )}
-        </Card>
+        </View>
       </Screen>
 
-      <Fab onPress={() => setEditing('new')} />
+      <Fab label="Harcama" onPress={() => setEditing('new')} />
 
       <Sheet visible={!!editing} title={editing === 'new' ? 'Yeni harcama' : 'Harcamayı düzenle'} onClose={() => setEditing(null)}>
         {editing && (
           <ExpenseForm
             initial={editing === 'new' ? undefined : editing}
+            submitLabel={editing === 'new' ? 'Harcamayı ekle' : 'Kaydet'}
             onSubmit={save}
             onDelete={editing !== 'new' ? () => remove(editing) : undefined}
           />
